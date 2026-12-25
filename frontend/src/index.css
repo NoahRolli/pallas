@@ -2,11 +2,12 @@
    Importiert Fonts, Tailwind und modulare CSS-Dateien
    Definiert Theme-Variablen: HUD, Dark, HUD Dark */
 
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&family=VT323&family=Inter:wght@300;400;500;600&display=swap');
 @import "tailwindcss";
 @import "./styles/hud-components.css";
 @import "./styles/animations.css";
 @import "./styles/editor.css";
+@import "./styles/theme-eos.css";
 
 /* ============================================
    Theme: HUD (Default) — Cyan-Glow, futuristisch

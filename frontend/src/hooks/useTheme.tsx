@@ -1,16 +1,18 @@
 // useTheme — Theme-Management für Pallas
 // Speichert aktives Theme in localStorage unter 'pallas-theme'
 // Setzt data-theme Attribut auf <html> für CSS-Variable-Overrides
-// Themes: HUD (cyan glow) + Dark (monochrom, kein glow)
+// Themes: HUD (cyan glow) + Dark (monochrom, kein glow) + HUD Dark + Eos (Retro-Gitterboden)
 
 import { createContext, useContext, useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
+import EosBackground from '../components/EosBackground'
 
 // Verfügbare Themes
 export const THEMES = {
   hud: 'HUD',
   dark: 'Dark',
   hudDark: 'HUD Dark',
+  eos: 'Eos',
 } as const
 
 export type ThemeKey = keyof typeof THEMES
@@ -54,6 +56,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, themeLabel: THEMES[theme] }}>
+      {theme === 'eos' && <EosBackground />}
       {children}
     </ThemeContext.Provider>
   )
