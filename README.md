@@ -80,6 +80,7 @@ npm run dev
 
 More details: [documentation](https://noahrolli.github.io/pallas/)
 
-## License
+## Copyright
 
-[MIT](LICENSE)
+© 2026 Noah Rolli. All rights reserved. The code is public so that you can read
+it. Please ask me before you copy, change or use it.
