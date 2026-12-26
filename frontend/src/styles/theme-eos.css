@@ -6,7 +6,8 @@
 /* ============================================
    Design-Tokens
    ============================================ */
-[data-theme="eos"] {
+/* :root davor: index.css setzt die HUD-Werte später auf :root, sonst gewinnen diese */
+:root[data-theme="eos"] {
   color-scheme: dark;
 
   --eos-blue: 92, 186, 245;
