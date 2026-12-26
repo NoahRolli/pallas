@@ -1,134 +1,85 @@
 # Pallas
 
-AI-native personal knowledge management system — a Second Brain.
-Parses documents (PDF, Word, PowerPoint, Excel, images via OCR, Markdown), generates smart summaries, extracts concepts into a 3D knowledge graph (Metis), manages ontological relations, and includes a fully encrypted journal with mood tracking, fuzzy logic insights, and medication tracking. All AI features run locally via Ollama or optionally via Groq Cloud.
+A private second brain. Pallas collects documents, notes, calendar entries and
+a journal in one app, links them in a knowledge graph and answers questions
+about them, with sources.
 
-**Work in Progress — Solo Project**
+It runs on my own server. AI models run locally through Ollama; a cloud model
+can be switched on for everything except the journal.
 
----
+![Pallas archive with sample data](docs/images/archive.png)
 
-## Tech Stack
+> **A complete rework is coming soon.** Pallas is a solo project that has grown
+> over many months. This version works and is in daily use, but the structure
+> and the interface will be rebuilt from the ground up.
 
-| Component | Technology |
+## What it does
+
+| Module | Purpose |
 |---|---|
-| Backend | Python 3.14 · FastAPI · SQLAlchemy · SQLite |
-| Frontend | React · TypeScript · Vite 7 · Tailwind CSS v4 |
-| Knowledge Graph | Three.js · @react-three/fiber (3D Sphere) · ReactFlow (2D Ego-Graph) |
-| Rich Text | TipTap (WikiLinks, Tasks, Markdown) |
-| Charts | Recharts (Mood timeline) |
-| AI (Study) | Ollama (local) · Groq Cloud (llama-3.3-70b) · Claude API — switchable with auto-fallback |
-| AI (Journal) | Ollama only — local, private, no external API |
-| Parsing | PyMuPDF · python-docx · python-pptx · openpyxl · Tesseract OCR |
-| Encryption | AES-256-GCM · Argon2id |
-| Server | Docker · Ubuntu 24.04 · LUKS-encrypted storage · WireGuard |
-| Docs | Sphinx · Furo theme · GitHub Pages |
+| **Archive** | Folders and documents (PDF, Word, PowerPoint, Excel, Markdown, images with OCR), with AI summaries and key terms |
+| **Notes** | Rich text with `[[wiki links]]`, backlinks, quick switcher and link suggestions |
+| **Metis** | 3D knowledge graph: concepts are the nodes, not files. Links and clusters are found automatically |
+| **Ontology** | Relations between concepts. The AI suggests, I confirm or reject, and rejected ones serve as negative examples |
+| **Delphi** | Chat with the collected knowledge. Answers cite their sources and mark what is not covered by them |
+| **Calendar** | Recurring events, iCloud sync, sport and Git activity |
+| **Journal** | Encrypted diary with its own database and local-only AI |
 
----
+The Metis graph shares its name with my voice assistant
+[Metis](https://github.com/NoahRolli/metis). They are separate projects.
 
-## Modules
+## Privacy
 
-### Archiv
-File management with folders, document upload (7 formats), AI-generated summaries with key terms, PDF preview. Folders can be toggled for Metis visibility (eye icon). Summary editor with TipTap, WikiLinks, and auto-save.
+- The journal is encrypted with AES-256-GCM. The key is derived from the
+  password with Argon2id, lives only in memory and is dropped after inactivity.
+- Journal AI has no cloud provider: it only talks to Ollama.
+- The databases lie on a LUKS-encrypted drive. The server is reachable from
+  outside only through WireGuard.
+- The repository contains no data and no secrets. See [docs/SECURITY.md](docs/SECURITY.md).
 
-### Journal
-Fully encrypted diary (AES-256-GCM, separate SQLite DB). Auto-generated titles, inline editing, mood analysis via Ollama with fuzzy logic membership functions. Topic clustering, storyline detection, medication tracker with dose history and intake notes. Auto-lock on inactivity, tab switch, or navigation.
+## How the AI is used
 
-### Calendar
-Event management with recurring events, color coding, agenda view. Sport tracker integration (duration, intensity, type). GitHub commit tracking with purple dots. Planned: work-hours tracking, weather/moon phases.
+Each page can use its own provider: Ollama on the laptop, Ollama on the server
+or Groq. If Groq is offline or at its limit, Ollama takes over. Generated texts
+show which model wrote them.
 
-### Notes
-Flat structure (no folders — Metis handles organization). TipTap rich text with WikiLinks (`[[Title]]` — auto-creates notes), backlinks panel, quick-switcher (Cmd+K), pinned notes. AI panel: summarize, related notes, link suggestions via Ollama. Checkbox auto-sort with collapse.
+Embeddings are used to group documents and conversations by topic and to find
+the passages that Delphi answers from.
 
-### Metis (Second Brain)
-3D knowledge sphere — concepts as nodes, not files. Hybrid keyword extraction (summary key terms + Ollama). Auto-linking, auto-clustering. Two instances: public (top-level) and encrypted (inside Journal). Three.js sphere with quaternion trackball rotation, hierarchical folder layout, cluster nebula particles, ontology edge markers. Visual settings panel (9 controls). Edge colors toggle.
+## Tech stack
 
-### Ontology
-Knowledge structure management. Four tabs: Overview (confirmed relations), Suggestions (AI-generated, confirm/reject), Metis Links (pending), Graph (ReactFlow ego-view). Unified edge system. Learning loop (rejected relations as negative examples). Transitive inference.
-
-### Delphi (Planned)
-Knowledge chat — ask questions, get answers from all collected knowledge across modules.
-
----
-
-## AI Architecture
-
-Three-tier provider system with automatic fallback:
-
-1. **Ollama Local** (MacBook, gemma4:e2b) — always available
-2. **Ollama Server** (Olymp, gemma4:e4b) — switchable
-3. **Groq Cloud** (llama-3.3-70b-versatile) — default for non-journal tasks
-
-Auto-fallback: Groq 429 rate limit → Ollama Server → Ollama Local. Global provider switch + per-page overrides. Model badges on all AI-generated content.
-
-**Journal AI is strictly Ollama-only** — never routed to cloud providers, enforced at code level.
-
----
-
-## Fuzzy Logic
-
-Mood scores (-1.0 to 1.0) are translated into fuzzy membership sets:
-
-- sehr_schlecht / schlecht / neutral / gut / sehr_gut
-- Overlapping trapezoid functions (no hard boundaries)
-- Used in Journal Insights for natural correlations
-- AI summary prompts receive fuzzy distributions instead of raw numbers
-
----
-
-## Infrastructure
-
-| Component | Detail |
+| Part | Technology |
 |---|---|
-| Server | Olymp (Lenovo M920q, Ubuntu 24.04, 15GB RAM) |
-| Container | Docker, port 8001, network_mode: host |
-| Storage | LUKS-encrypted Samsung T7 (Tresor) |
-| VPN | WireGuard (Aigis gateway) |
-| Auth | /etc/olymp/auth.json |
-| Backup | Automated every 3h via cron |
-| Docs | Auto-deploy via GitHub Actions |
-| CI | Ruff linting |
+| Backend | Python, FastAPI, SQLAlchemy, SQLite |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 |
+| Graphs | Three.js (3D), React Flow (2D) |
+| Editor | TipTap |
+| AI | Ollama, Groq |
+| Hosting | Docker on a self-hosted Ubuntu server ([server-docs](https://github.com/nous-infra/server-docs)) |
 
----
+## Run it locally
 
-## Getting Started
+Requires Python 3.12+, Node.js 20+ and [Ollama](https://ollama.com).
+[Tesseract](https://github.com/tesseract-ocr/tesseract) is optional, for OCR.
 
-### Prerequisites
-
-- Python 3.12+
-- Node.js 20+
-- [Ollama](https://ollama.ai) (required for AI features)
-- Optional: [Tesseract](https://github.com/tesseract-ocr/tesseract) (for OCR)
-
-### Backend
 ```bash
 git clone https://github.com/NoahRolli/pallas.git
 cd pallas
-python3 -m venv .venv
-source .venv/bin/activate
-pip3 install -r backend/requirements.txt
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload
 ```
 
-### Frontend
+In a second terminal:
+
 ```bash
-cd frontend
+cd pallas/frontend
 npm install
 npm run dev
 ```
 
-### Deploy to Server
-```bash
-bash deploy.sh
-```
-
----
-
-## Documentation
-
-[https://noahrolli.github.io/pallas/](https://noahrolli.github.io/pallas/)
-
----
+More details: [documentation](https://noahrolli.github.io/pallas/)
 
 ## License
 
-MIT
+[MIT](LICENSE)
