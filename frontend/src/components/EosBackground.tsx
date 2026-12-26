@@ -1,91 +1,67 @@
-// EosBackground — Perspektivischer Gitterboden für das Eos-Theme
-// Flacher Boden mit echter Perspektive:
-//   - Längslinien laufen alle zum Fluchtpunkt in der Mitte des Horizonts
-//   - Querlinie n liegt bei y = H / (1 + n · DZ)  →  vorderste Felder sind quadratisch,
-//     nach hinten werden sie flacher (so sieht ein flacher Boden aus)
-// Bewegung: Phase läuft von 0 bis 1, jede Reihe rückt dabei genau auf den Platz der
-// vorderen Reihe → nahtlose Schleife. Bei "Bewegung reduzieren" steht der Boden still.
+// EosBackground — Boden mit Horizont für das Eos-Theme (Eos 8, Variante C)
+// Flacher Boden mit quadratischen Feldern in echter Perspektive, steht still.
+// Ein Punkt (i, j) auf dem Boden: i Felder nach rechts (X), j Felder nach hinten (Y).
+// Der Nullpunkt liegt unten links unter der Sidebar. Von dort laufen fünf Winkellinien
+// in den Horizont, wie auf der Schneidematte: 45° ab 0, die anderen ab 2 und 4.
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { getSidebarWidth, subscribeSidebarWidth } from '../utils/sidebarWidth'
 
-const W = 1600                       // ViewBox-Breite
-const H = 420                        // ViewBox-Höhe (Horizont oben, Bildschirmrand unten)
-const CELL = 100                     // Kantenlänge der vordersten Felder
-const DZ = CELL / (H - CELL)         // Tiefenschritt pro Reihe
-const MIN_Y = 10                     // Linien näher am Horizont werden nicht gezeichnet
-const ROWS = Math.ceil((H / MIN_Y - 1) / DZ) + 1
-const ROWS_PER_SECOND = 0.4          // Tempo der Vorwärtsbewegung
-const CX = W / 2                     // Fluchtpunkt
+const HORIZON = 0.5                  // Höhe des Horizonts, 0.5 = Mitte
+const CELL = 96 / 700                // Breite der vordersten Felder, Anteil der Bodenhöhe
+const DEPTH = 0.12 / 700             // Tiefenschritt pro Reihe, gleicher Bezug
+const MIN_Y = 5                      // Linien näher am Horizont werden nicht gezeichnet
+const FULL_Y = 14                    // ab hier füllen die Längslinien die ganze Breite
+const RAYS = [[75, 0, 4], [60, 0, 2], [45, 0, 0], [30, 2, 0], [15, 4, 0]] // Winkel, X, Y
 
-function rowY(n: number): number {
-  return H / (1 + n * DZ)
+// Alle Linien als ein Pfad: so sind sie überall gleich hell, auch an den Kreuzungen
+function floorPath(w: number, h: number, sidebar: number): string {
+  const cell = CELL * h
+  const step = DEPTH * h
+  const cx = w / 2
+  // So weit links, dass auch die Linie ab X 4 noch unter der Sidebar beginnt
+  const left = sidebar ? Math.min(0, sidebar - 4 * cell - 12) : 0
+  const x = (i: number, j: number) => cx + (left + i * cell - cx) / (1 + j * step)
+  const y = (j: number) => h / (1 + j * step)
+
+  let d = ''
+  for (let j = 0; y(j) >= MIN_Y; j++) d += `M0 ${y(j).toFixed(1)}H${w}`
+  const reach = Math.ceil((w * h) / FULL_Y / cell)
+  for (let i = -reach; i <= reach; i++) d += `M${cx} 0L${x(i, 0).toFixed(1)} ${h}`
+  for (const [deg, i, j] of RAYS) {
+    const vanish = cx + cell / step / Math.tan((deg * Math.PI) / 180)
+    d += `M${x(i, j).toFixed(1)} ${y(j).toFixed(1)}L${vanish.toFixed(1)} 0`
+  }
+  return d
+}
+
+function windowSize() {
+  return { w: window.innerWidth, h: window.innerHeight }
 }
 
 function EosBackground() {
-  const rowsRef = useRef<SVGGElement>(null)
-
-  // Genug Längslinien, damit der Boden bis MIN_Y unter dem Horizont die ganze Breite füllt
-  const verticals = useMemo(() => {
-    const n = Math.ceil((CX * H) / (CELL * MIN_Y))
-    return Array.from({ length: 2 * n + 1 }, (_, i) => CX + (i - n) * CELL)
-  }, [])
+  const [size, setSize] = useState(windowSize)
+  const sidebar = useSyncExternalStore(subscribeSidebarWidth, getSidebarWidth)
 
   useEffect(() => {
-    const group = rowsRef.current
-    if (!group) return
-    const rects = Array.from(group.children) as SVGRectElement[]
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let raf = 0
-    const start = performance.now()
-
-    // Alle Querlinien für eine Phase setzen
-    const place = (phase: number) => {
-      rects.forEach((rect, i) => {
-        const y = rowY(i - phase)
-        rect.setAttribute('y', y.toFixed(2))
-        rect.style.opacity = y < MIN_Y ? '0' : '1'
-      })
-    }
-
-    const tick = (now: number) => {
-      const phase = (((now - start) / 1000) * ROWS_PER_SECOND) % 1
-      place(phase)
-      raf = requestAnimationFrame(tick)
-    }
-
-    // Startet oder stoppt je nach System-Einstellung, reagiert auf Änderungen
-    const run = () => {
-      cancelAnimationFrame(raf)
-      if (media.matches) place(0)
-      else raf = requestAnimationFrame(tick)
-    }
-
-    run()
-    media.addEventListener('change', run)
-    return () => {
-      cancelAnimationFrame(raf)
-      media.removeEventListener('change', run)
-    }
+    const update = () => setSize(windowSize())
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
   }, [])
+
+  const floorHeight = Math.max(1, Math.round(size.h * (1 - HORIZON)))
+  const path = useMemo(
+    () => floorPath(size.w, floorHeight, sidebar),
+    [size.w, floorHeight, sidebar]
+  )
 
   return (
     <div className="eos-bg" aria-hidden="true">
-      <div className="eos-bg__sky" />
-      <svg className="eos-bg__floor" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin slice">
-        <g stroke="rgba(110, 180, 255, 0.85)" strokeWidth={1.5}>
-          {verticals.map((x) => (
-            <line key={x} x1={CX} y1={0} x2={x} y2={H} vectorEffect="non-scaling-stroke" />
-          ))}
-        </g>
-        <g ref={rowsRef} fill="rgba(110, 180, 255, 0.85)">
-          {Array.from({ length: ROWS }, (_, i) => (
-            <rect key={i} x={0} y={rowY(i)} width={W} height={1.5} />
-          ))}
-        </g>
+      <div className="eos-bg__sky" style={{ bottom: floorHeight }} />
+      <svg className="eos-bg__floor" width={size.w} height={floorHeight}>
+        <path d={path} />
       </svg>
-      <div className="eos-bg__horizon" />
-      <div className="eos-bg__fade" />
-      <div className="eos-bg__vignette" />
+      <div className="eos-bg__horizon" style={{ bottom: floorHeight - 1 }} />
     </div>
   )
 }

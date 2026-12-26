@@ -11,6 +11,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { NavLink, Link, useNavigate } from 'react-router-dom'
 import { useLanguage } from '../hooks/useLanguage'
 import { post } from '../hooks/useAPI'
+import { setSidebarWidth } from '../utils/sidebarWidth'
 import LanguageToggle from './LanguageToggle'
 import ThemeSelector from './ThemeSelector'
 import ProviderSwitch from './ProviderSwitch'
@@ -142,6 +143,10 @@ function Sidebar() {
 
   // Aktuelle Breite: collapsed oder frei einstellbar
   const currentWidth = collapsed ? COLLAPSED_WIDTH : width
+
+  // Breite melden, damit der Boden im Eos-Theme unter der Sidebar beginnt
+  useEffect(() => { setSidebarWidth(currentWidth) }, [currentWidth])
+  useEffect(() => () => setSidebarWidth(0), [])
 
   return (
     <aside

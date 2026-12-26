@@ -52,7 +52,7 @@ function NotesList({
     <div className="flex-1 flex flex-col gap-3 overflow-hidden">
       {/* Header: Titel + Neu-Button */}
       <div className="flex items-center justify-between">
-        <h1 className="hud-title text-glow text-2xl">{t.notes.title}</h1>
+        <h1 className="hud-title hud-title-narrow text-glow text-2xl">{t.notes.title}</h1>
         <button onClick={onCreateNote} className="hud-btn hud-btn-primary text-sm">
           + {t.notes.newNote}
         </button>
