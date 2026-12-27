@@ -20,6 +20,6 @@ Clone the repository and install dependencies:
 
 Start the server:
 
-    uvicorn backend.main:app --reload
+    PALLAS_DEV_NO_AUTH=1 uvicorn backend.main:app --reload
 
 API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs).

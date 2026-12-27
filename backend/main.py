@@ -37,7 +37,8 @@ from backend.journal.api.mood_checkin import router as mood_checkin_router
 from backend.journal.api.journal_metis import router as journal_metis_router
 from backend.journal.api.journal_metis_ai import router as journal_metis_ai_router
 from backend.auth.auth_middleware import router as auth_router
-from backend.auth.auth_middleware import require_auth
+from backend.auth.auth_middleware import require_auth, verify_auth_setup
+from backend.infra.safe_paths import resolve_inside
 from backend.api.ollama_status import router as ollama_status_router
 from backend.api.notes_ai import router as notes_ai_router# WICHTIG: Alle Models importieren, damit SQLAlchemy sie kennt
 from backend.api.delphi import router as delphi_router
@@ -72,6 +73,9 @@ import backend.models.registry  # noqa: F401
 import backend.journal.models  # noqa: F401
 
 
+# Ohne gültige auth.json startet Pallas nicht (Ausnahme: Dev-Modus)
+verify_auth_setup()
+
 # Erstellt alle Tabellen in beiden Datenbanken beim Server-Start
 Base.metadata.create_all(bind=engine)
 JournalBase.metadata.create_all(bind=journal_engine)
@@ -95,8 +99,7 @@ app.add_middleware(
 )
 
 
-# Auth-Middleware — prüft JWT-Cookie bei jedem API-Request
-# Wird nur aktiv wenn /etc/olymp/auth.json existiert (Production)
+# Auth-Middleware — prüft das Login-Cookie bei jedem API-Request
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
     """Auth für alle API-Routen erzwingen (Production-Modus)"""
@@ -211,8 +214,8 @@ if _HAS_FRONTEND:
     async def serve_frontend(path: str):
         """Frontend servieren — SPA Catch-All für React Router"""
         # Prüfen ob die Datei direkt existiert (z.B. favicon.ico)
-        file_path = FRONTEND_DIR / path
-        if file_path.exists() and file_path.is_file():
+        file_path = resolve_inside(FRONTEND_DIR, path)
+        if file_path is not None:
             return FileResponse(str(file_path))
         # Sonst immer index.html zurückgeben (React Router übernimmt)
         return FileResponse(str(FRONTEND_DIR / "index.html"))

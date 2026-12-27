@@ -67,7 +67,7 @@ git clone https://github.com/NoahRolli/pallas.git
 cd pallas
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements.txt
-uvicorn backend.main:app --reload
+PALLAS_DEV_NO_AUTH=1 uvicorn backend.main:app --reload
 ```
 
 In a second terminal:

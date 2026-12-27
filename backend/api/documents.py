@@ -16,6 +16,7 @@ from backend.models.document import Document
 from backend.models.summary import Summary
 from backend.services.parser_service import parse_file, SUPPORTED_FORMATS
 from backend.infra.config import STORAGE_DIR
+from backend.infra.safe_paths import safe_filename
 
 router = APIRouter(prefix="/api", tags=["documents"])
 
@@ -154,7 +155,10 @@ def _save_document(
 ) -> dict:
     """Gemeinsame Upload-Logik für Modul- und Ordner-Uploads."""
     import os
-    suffix = "." + file.filename.split(".")[-1].lower()
+    filename = safe_filename(file.filename)
+    if filename is None:
+        raise HTTPException(status_code=400, detail="Ungültiger Dateiname")
+    suffix = "." + filename.split(".")[-1].lower()
     if suffix not in SUPPORTED_FORMATS:
         raise HTTPException(
             status_code=400,
@@ -163,7 +167,7 @@ def _save_document(
         )
     target_dir = STORAGE_DIR / storage_sub
     os.makedirs(target_dir, exist_ok=True)
-    file_path = target_dir / file.filename
+    file_path = target_dir / filename
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
     try:
@@ -172,7 +176,7 @@ def _save_document(
         raise HTTPException(status_code=400, detail=str(e))
     document = Document(
         module_id=module_id, folder_id=folder_id,
-        filename=file.filename, file_path=str(file_path),
+        filename=filename, file_path=str(file_path),
         file_type=suffix.replace(".", ""), raw_text=raw_text,
     )
     db.add(document)
@@ -183,5 +187,5 @@ def _save_document(
         "display_name": document.display_name,
         "file_type": document.file_type,
         "text_length": len(raw_text),
-        "message": f"'{file.filename}' hochgeladen und geparst",
+        "message": f"'{filename}' hochgeladen und geparst",
     }
