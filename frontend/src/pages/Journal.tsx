@@ -43,7 +43,7 @@ function Journal() {
     return () => window.removeEventListener('keydown', handleKey)
   }, [fullscreen])
 
-  // Auto-Lock bei Navigation weg oder Laptop-Zuklappen
+  // Einträge ausblenden, sobald das Backend gesperrt hat
   useJournalLock({
     isUnlocked: s.status?.is_unlocked ?? false,
     onLocked: s.resetState,

@@ -3,6 +3,7 @@
 # Das Passwort wird nie gespeichert — nur der Argon2id Hash
 
 from fastapi import APIRouter, HTTPException
+from backend.auth.rate_limit import RateLimiter
 from backend.journal.api.schemas import PasswordInput
 from backend.journal.services.password_service import (
     hash_password, verify_password, is_password_set, get_stored_hash
@@ -14,6 +15,10 @@ from backend.journal.services.session_service import (
 
 # Router-Objekt — wird in main.py registriert
 router = APIRouter(prefix="/api/journal", tags=["journal-auth"])
+
+# Ein gemeinsamer Zähler: es gibt nur ein Journal-Passwort
+unlock_limiter = RateLimiter()
+LIMIT_KEY = "journal"
 
 
 # GET /api/journal/status — Ist das Journal eingerichtet? Ist es entsperrt?
@@ -45,7 +50,7 @@ def setup_journal(data: PasswordInput):
     return {"message": "Journal erfolgreich eingerichtet."}
 
 
-# POST /api/journal/unlock — Session starten (Passwort prüfen)
+# POST /api/journal/unlock — Dieses Gerät freigeben (Passwort prüfen)
 @router.post("/unlock")
 def unlock_journal(data: PasswordInput):
     if not is_password_set():
@@ -54,18 +59,23 @@ def unlock_journal(data: PasswordInput):
             detail="Journal ist noch nicht eingerichtet. Bitte zuerst /setup aufrufen."
         )
 
+    unlock_limiter.check(LIMIT_KEY)
     if not verify_password(data.password, get_stored_hash()):
+        unlock_limiter.record_failure(LIMIT_KEY)
+        # 403 statt 401: bei 401 springt die Oberfläche zur Login-Seite
+        # und die Meldung geht verloren
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="Falsches Passwort."
         )
 
+    unlock_limiter.reset(LIMIT_KEY)
     aes_key = derive_key(data.password)
     session_manager.unlock(aes_key)
     return {"message": "Journal entsperrt."}
 
 
-# POST /api/journal/lock — Session beenden (AES-Key aus RAM löschen)
+# POST /api/journal/lock — Dieses Gerät sperren
 @router.post("/lock")
 def lock_journal():
     session_manager.lock()

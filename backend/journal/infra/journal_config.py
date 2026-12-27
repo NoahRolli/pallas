@@ -38,11 +38,5 @@ OLLAMA_EMBED_MODEL = "bge-m3"     # Für Embeddings/Clustering
 
 # Session-Einstellungen
 # AES-Key lebt nur im RAM, wird bei Server-Neustart gelöscht
-SESSION_TIMEOUT_MINUTES = 30    # Nach 30 Min Inaktivität automatisch sperren
-
-# Zusätzliche Sperr-Optionen (vom User in der UI einstellbar)
-# Diese Werte sind die Standardeinstellungen — User kann sie ändern
-LOCK_ON_NAVIGATE_AWAY = True    # Sperren wenn User die Journal-Seite verlässt
-LOCK_ON_SCREEN_LOCK = True      # Sperren wenn Laptop gesperrt wird (via Frontend)
-LOCK_ON_TAB_SWITCH = False      # Sperren bei Browser-Tab-Wechsel (Standard: aus)
-LOCK_ON_IDLE_ENABLED = True     # Inaktivitäts-Timer aktiv?
+# Eine Freigabe gilt pro Gerät, bis es sperrt oder die Zeit abläuft
+UNLOCK_MAX_HOURS = 12

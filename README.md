@@ -31,7 +31,8 @@ The Metis graph shares its name with my voice assistant
 ## Privacy
 
 - The journal is encrypted with AES-256-GCM. The key is derived from the
-  password with Argon2id, lives only in memory and is dropped after inactivity.
+  password with Argon2id and lives only in memory. Each device is unlocked
+  separately, for 12 hours at most.
 - Journal AI has no cloud provider: it only talks to Ollama.
 - The databases lie on a LUKS-encrypted drive. The server is reachable from
   outside only through WireGuard.

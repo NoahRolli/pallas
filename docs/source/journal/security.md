@@ -14,9 +14,13 @@
 - No code path connects journal to Claude API
 - Ollama availability check on startup
 
-## Auto-Lock Triggers
+## When the Journal Locks
 
-- Inactivity timeout (default: 30 minutes)
-- Screen lock detection
-- Navigate away from journal page
-- Server restart
+Unlocking applies only to the device (login session) that entered the password.
+
+- Lock button or logout: locks this device
+- After 12 hours at most
+- Server restart: locks all devices
+
+When the last device is locked, the key is removed from memory.
+Five wrong passwords block unlocking for 15 minutes.

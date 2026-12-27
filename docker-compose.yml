@@ -13,8 +13,19 @@ services:
     volumes:
       # SQLite-Datenbanken auf dem verschlüsselten Tresor
       - /mnt/tresor/pallas/data:/data
-      # Auth-Config (read-only, gleiches System wie Olymp Dashboard)
-      - /etc/olymp:/etc/olymp:ro
+      # Nur die Auth-Config, nicht den ganzen Ordner (read-only, gleiche Datei
+      # wie Nous). create_host_path: false – fehlt sie, bricht der Start ab.
+      - type: bind
+        source: /etc/olymp/auth.json
+        target: /etc/olymp/auth.json
+        read_only: true
+        bind: { create_host_path: false }
+      # Schlüssel für die Panel-Anmeldung über Kleis
+      - type: bind
+        source: /etc/olymp/kleis-grant-pallas.key
+        target: /run/secrets/kleis-grant.key
+        read_only: true
+        bind: { create_host_path: false }
     environment:
       # Datenbank-Pfade zeigen auf das gemountete Volume
       - PALLAS_DB_PATH=/data/pallas.db

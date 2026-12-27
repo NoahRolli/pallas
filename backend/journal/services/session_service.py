@@ -1,83 +1,88 @@
 # Journal Session Service
-# Verwaltet die Journal-Session: Key im RAM, Unlock/Lock, Timeout.
-# Der AES-Key lebt NUR im RAM und wird bei Lock oder Server-Neustart gelöscht.
+# Verwaltet, welche Geräte das Journal gerade lesen dürfen.
+# Der AES-Key lebt NUR im RAM. Freigaben gelten pro Anmeldung (Gerät),
+# nicht für alle: Entsperren am Mac öffnet das Journal nirgendwo sonst.
 #
-# Wird von auth.py und entries.py importiert:
-# - session_manager.unlock(aes_key) → Key im RAM speichern
-# - session_manager.lock() → Key löschen
-# - session_manager.get_key() → Key abrufen
+# - session_manager.unlock(aes_key) → dieses Gerät freigeben
+# - session_manager.lock() → dieses Gerät sperren
+# - session_manager.get_key() → Key abrufen, falls dieses Gerät darf
 # - is_session_active() → Schneller Check ob entsperrt
 
+import threading
 import time
-from backend.journal.infra.journal_config import SESSION_TIMEOUT_MINUTES
+
+from backend.auth.session_context import current_session_id
+from backend.journal.infra.journal_config import UNLOCK_MAX_HOURS
 
 
 class SessionManager:
     """
-    Hält den AES-Key im RAM solange das Journal entsperrt ist.
+    Hält den AES-Key im RAM, solange mindestens ein Gerät freigegeben ist.
     Singleton — es gibt nur eine Instanz (session_manager).
     """
 
     def __init__(self):
-        # Key und Zeitstempel — None wenn gesperrt
         self._aes_key: bytes | None = None
-        self._last_activity: float | None = None
+        self._grants: dict[str, float] = {}  # Session-ID → Ablaufzeit
+        self._lock = threading.Lock()
+
+    def _remove_expired(self) -> None:
+        """Abgelaufene Freigaben entfernen. Ohne Freigabe kein Key im RAM."""
+        now = time.time()
+        self._grants = {s: t for s, t in self._grants.items() if t > now}
+        if not self._grants:
+            self._aes_key = None
+
+    def _purge(self) -> None:
+        with self._lock:
+            self._remove_expired()
 
     def unlock(self, aes_key: bytes) -> None:
         """
-        Entsperrt das Journal: speichert den AES-Key im RAM.
+        Gibt das Journal für das aktuelle Gerät frei, höchstens UNLOCK_MAX_HOURS.
         Wird von auth.py nach erfolgreicher Passwort-Prüfung aufgerufen.
         """
-        self._aes_key = aes_key
-        self._last_activity = time.time()
+        session_id = current_session_id()
+        if session_id is None:
+            raise RuntimeError("Keine angemeldete Session.")
+        seconds = UNLOCK_MAX_HOURS * 3600
+        with self._lock:
+            self._aes_key = aes_key
+            self._grants[session_id] = time.time() + seconds
+        # Key auch dann löschen, wenn nach Ablauf keine Anfrage mehr kommt
+        timer = threading.Timer(seconds + 1, self._purge)
+        timer.daemon = True
+        timer.start()
 
     def lock(self) -> None:
         """
-        Sperrt das Journal: löscht den AES-Key aus dem RAM.
-        Wird aufgerufen bei: manuellem Lock, Timeout, Tab-Wechsel, etc.
+        Sperrt das Journal für das aktuelle Gerät.
+        War es das letzte, wird der AES-Key aus dem RAM entfernt.
         """
-        self._aes_key = None
-        self._last_activity = None
+        with self._lock:
+            self._grants.pop(current_session_id(), None)
+            self._remove_expired()
 
     def get_key(self) -> bytes:
         """
-        Gibt den AES-Key zurück, falls aktiv und nicht abgelaufen.
-        Aktualisiert den Aktivitäts-Zeitstempel bei jedem Zugriff.
-
-        Returns:
-            32-byte AES-256 Schlüssel
+        Gibt den AES-Key zurück, falls das aktuelle Gerät freigegeben ist.
 
         Raises:
-            RuntimeError: Wenn Journal gesperrt oder Session abgelaufen
+            RuntimeError: Wenn das Journal für dieses Gerät gesperrt ist
         """
-        if self._aes_key is None:
-            raise RuntimeError("Journal ist gesperrt.")
-
-        # Timeout prüfen
-        elapsed_minutes = (time.time() - self._last_activity) / 60
-        if elapsed_minutes > SESSION_TIMEOUT_MINUTES:
-            self.lock()
-            raise RuntimeError("Session abgelaufen. Bitte erneut entsperren.")
-
-        # Aktivität aktualisieren (Reset des Timeout-Timers)
-        self._last_activity = time.time()
-        return self._aes_key
+        with self._lock:
+            self._remove_expired()
+            if self._aes_key is None or current_session_id() not in self._grants:
+                raise RuntimeError("Journal ist gesperrt.")
+            return self._aes_key
 
     def is_active(self) -> bool:
-        """
-        Schneller Check ob das Journal entsperrt ist.
-        Prüft auch den Timeout.
-        """
-        if self._aes_key is None:
+        """Ist das Journal für das aktuelle Gerät entsperrt?"""
+        try:
+            self.get_key()
+            return True
+        except RuntimeError:
             return False
-
-        # Timeout prüfen
-        elapsed_minutes = (time.time() - self._last_activity) / 60
-        if elapsed_minutes > SESSION_TIMEOUT_MINUTES:
-            self.lock()
-            return False
-
-        return True
 
 
 # Globale Instanz — wird von auth.py und entries.py importiert
